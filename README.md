@@ -1,6 +1,7 @@
 # sp1n
 hold up wait i just hit the jackpot
-https://discord.gg/m3d2Wm5PxA
+[discord server for support](https://discord.gg/m3d2Wm5PxA)
+
 Mainline **Linux 7.4** with **Arch Linux** and Plasma Mobile on a **Galaxy S23 Ultra**, started from Android with one menu.
 
 The bootloader stays locked and nothing is flashed. sp1n stops Android's screen, loads a kernel module and jumps straight into the new
