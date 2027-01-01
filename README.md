@@ -16,7 +16,7 @@ cd sp1n
 
 - It is made for **one phone and one Android build**: SM-S918 with kernel `5.15.197-android13-8-34343818-abS918USQU8GZIF`.
   Anything else is refused. Do not update Android if you want to keep using it.
-- **You need root already**, through KernelSU. sp1n does not root your phone and this repository does not explain how.
+- **You need root already**, through KernelSU, sp1n does not root for you, you may do so with [DFRoot](https://github.com/diabl0w/DFRoot).
 - It is an experiment. It can crash the phone, and a crash while something is being written can cost data. **Back up first.**
 - Rooting can trip Knox and end Samsung's warranty and some apps for good.
 - Root that does not survive a restart is gone after each trip to Linux, and has to be turned on again by hand.
