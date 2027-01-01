@@ -1,0 +1,8 @@
+#!/bin/bash
+# Starts the UFS storage, read only (the kernel refuses writes). "storage-on look" only reads the registers.
+c() { echo "!$1" > /proc/qkx_log; dmesg | grep "cmd: $1 returned" | tail -1 | grep -q 'returned 0$' || { echo "$1 failed"; dmesg | tail -15; exit 1; }; }
+dmesg -n 7
+c ufs-clocks; c ufs-state
+[ "$1" = look ] && exit 0
+c ufs-smmu; c ufs-on; sleep 4; c ufs-state
+cat /proc/partitions | head -60

@@ -1,0 +1,9 @@
+[Unit]
+Description=First start: keys for pacman, made on this phone
+ConditionPathExists=!/etc/pacman.d/gnupg/trustdb.gpg
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/pacman-key --init
+ExecStart=/usr/bin/pacman-key --populate archlinuxarm
+[Install]
+WantedBy=multi-user.target

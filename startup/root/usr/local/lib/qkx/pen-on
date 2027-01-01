@@ -1,0 +1,10 @@
+#!/bin/bash
+# S Pen: its own bus, then its driver
+cd /run/qkx/p || exit 1
+say() { echo "pen: $1" > /dev/kmsg; }
+[ -s order ] || exit 0  # this kernel has no pen driver
+[ -d /sys/module/qkx_overlay ] || insmod /run/qkx/w/qkx_overlay.ko || { say "qkx_overlay failed"; exit 1; }
+[ -d /sys/firmware/devicetree/base/pen-bus ] || echo $PWD/pen.dtbo > /sys/module/qkx_overlay/parameters/apply || { say "pen.dtbo failed"; exit 1; }
+[ -d /sys/module/qkx_pen ] || insmod qkx_pen.ko || { say "qkx_pen failed"; exit 1; }
+for ((i = 0; i < 50; i++)); do grep -q '"S Pen"' /proc/bus/input/devices && { say "ready"; exit 0; }; sleep 0.1; done
+say "no pen"; exit 1

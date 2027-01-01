@@ -1,0 +1,247 @@
+#!/bin/bash
+# Writes what Arch's systemd needs on this phone into /run (gone after a restart); run by init just before the handover.
+set -e; U=/run/systemd/system; mkdir -p $U/service.d $U/sysinit.target.wants $U/multi-user.target.wants $U/basic.target.wants /run/qkx/bin
+cat > $U/qkx-shell@.service <<'X'
+[Unit]
+Description=Root shell on %I
+DefaultDependencies=no
+IgnoreOnIsolate=yes
+Conflicts=shutdown.target
+Before=shutdown.target
+StartLimitIntervalSec=0
+[Service]
+ExecStart=-/bin/bash --login
+WorkingDirectory=/root
+Environment=HOME=/root USER=root LOGNAME=root SHELL=/bin/bash LANG=C.UTF-8 TERM=linux PATH=/usr/bin:/usr/local/bin:/run/qkx/bin
+StandardInput=tty
+StandardOutput=tty
+StandardError=tty
+TTYPath=/dev/%I
+TTYReset=yes
+Restart=always
+RestartSec=1
+KillMode=process
+SendSIGHUP=yes
+X
+cat > $U/qkx-ok.service <<'X'
+[Unit]
+Description=Arch is up: no reset by the watchdog
+After=basic.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh -c 'echo 0 > /sys/module/qkx_s23/parameters/pet_seconds; echo "arch: systemd is running" > /dev/kmsg; touch /run/arch-ok'
+X
+# /usr/local/bin has stand-ins for systemctl and journalctl, made for Android; here the real ones come first
+printf '[Service]\nExecSearchPath=/usr/bin:/usr/local/bin\n' > $U/service.d/10-qkx.conf
+cat > $U/qkx-speed.service <<'X'
+[Unit]
+Description=CPU speeds follow the load, if the temperature sensors work
+After=basic.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash -c 'n=0; for z in /sys/class/thermal/thermal_zone*; do [[ $(cat $z/type) == cpu* ]] || continue; t=$(cat $z/temp) && ((t > 5000 && t < 90000)) && ((++n)); done; echo "speed: $n cpu temperature sensors work" > /dev/kmsg; ((n >= 12)) || exit 1; for p in /sys/devices/system/cpu/cpufreq/policy*; do echo schedutil > $p/scaling_governor; done'
+X
+# the drivers travel with the kernel they were built for
+[ -d /usr/local/lib/qkx ] && cp -r /usr/local/lib/qkx/* /run/qkx/
+cat > $U/qkx-hw.service <<'X'
+[Unit]
+Description=Battery, buttons and touch
+ConditionFileIsExecutable=/run/qkx/hw
+After=qkx-ok.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/run/qkx/hw
+X
+ln -sf ../qkx-hw.service $U/multi-user.target.wants/qkx-hw.service
+cat > $U/qkx-wifi.service <<'X'
+[Unit]
+Description=Wi-Fi
+ConditionFileIsExecutable=/run/qkx/wifi-on
+ConditionKernelCommandLine=!qkx.nowifi
+After=qkx-hw.service dbus.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/run/qkx/wifi-on
+X
+ln -sf ../qkx-wifi.service $U/multi-user.target.wants/qkx-wifi.service
+cat > $U/qkx-gpu.service <<'X'
+[Unit]
+Description=Graphics
+ConditionFileIsExecutable=/run/qkx/gpu-on
+ConditionKernelCommandLine=!qkx.nogpu
+After=qkx-wifi.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/run/qkx/gpu-on
+X
+ln -sf ../qkx-gpu.service $U/multi-user.target.wants/qkx-gpu.service
+cat > $U/qkx-bt.service <<'X'
+[Unit]
+Description=Bluetooth
+ConditionFileIsExecutable=/run/qkx/bt-on
+ConditionKernelCommandLine=!qkx.nobt
+After=qkx-wifi.service qkx-ok.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/run/qkx/bt-on
+X
+ln -sf ../qkx-bt.service $U/multi-user.target.wants/qkx-bt.service
+cat > $U/qkx-more-ram.service <<'X'
+[Unit]
+Description=Compressed memory
+ConditionFileIsExecutable=/run/qkx/more-ram
+ConditionKernelCommandLine=!qkx.nozram
+After=qkx-ok.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/run/qkx/more-ram
+X
+ln -sf ../qkx-more-ram.service $U/multi-user.target.wants/qkx-more-ram.service
+cat > $U/qkx-display.service <<'X'
+[Unit]
+Description=Display driver
+ConditionFileIsExecutable=/run/qkx/display-on
+ConditionKernelCommandLine=!qkx.nodisplay
+After=qkx-gpu.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/run/qkx/display-on
+X
+ln -sf ../qkx-display.service $U/multi-user.target.wants/qkx-display.service
+cat > $U/qkx-sound.service <<'X'
+[Unit]
+Description=Speakers
+ConditionFileIsExecutable=/run/qkx/sound-on
+ConditionKernelCommandLine=!qkx.nosound
+After=qkx-wifi.service qkx-display.service qkx-ok.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+TimeoutStartSec=90
+ExecStart=/run/qkx/sound-on
+X
+ln -sf ../qkx-sound.service $U/multi-user.target.wants/qkx-sound.service
+cat > $U/qkx-pen.service <<'X'
+[Unit]
+Description=S Pen
+ConditionFileIsExecutable=/run/qkx/pen-on
+ConditionKernelCommandLine=!qkx.nopen
+After=qkx-wifi.service qkx-sound.service qkx-ok.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/run/qkx/pen-on
+X
+ln -sf ../qkx-pen.service $U/multi-user.target.wants/qkx-pen.service
+cat > $U/qkx-modules.service <<'X'
+[Unit]
+Description=Extra kernel modules (Rosemary)
+ConditionFileNotEmpty=/run/qkx/m/order
+ConditionKernelCommandLine=!qkx.nomodules
+After=qkx-ok.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/bash -c 'cd /run/qkx/m; for m in $$(< order); do [ -d /sys/module/$${m//-/_} ] || insmod $$m.ko || { echo "modules: $$m failed" > /dev/kmsg; exit 1; }; done; echo "modules: ready" > /dev/kmsg'
+X
+ln -sf ../qkx-modules.service $U/multi-user.target.wants/qkx-modules.service
+cat > $U/qkx-desktop-sound.service <<'X'
+[Unit]
+Description=Tell the desktop's sound service about the speakers
+ConditionFileIsExecutable=/run/qkx/s/desktop-sound
+ConditionKernelCommandLine=!qkx.nosound
+After=local-fs.target
+Before=qkx-desktop.service systemd-user-sessions.service
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/run/qkx/s/desktop-sound
+X
+ln -sf ../qkx-desktop-sound.service $U/multi-user.target.wants/qkx-desktop-sound.service
+# the user "phone" cannot look into /run/qkx
+mkdir -p /run/qkx-desktop; for f in desktop:start desktop-stop:stop use-gpu.so:use-gpu.so sunshine-mode:sunshine-mode sunshine-start:sunshine-start sunshine-run:sunshine-run; do install -m755 /run/qkx/${f%:*} /run/qkx-desktop/${f#*:}; done
+cat > $U/qkx-desktop.service <<'X'
+[Unit]
+Description=Touch desktop
+ConditionFileIsExecutable=/run/qkx-desktop/start
+ConditionKernelCommandLine=!qkx.nodesktop
+Requires=qkx-gpu.service
+After=qkx-gpu.service qkx-display.service qkx-hw.service systemd-logind.service systemd-user-sessions.service
+[Service]
+User=phone
+PAMName=login
+TTYPath=/dev/tty7
+StandardInput=tty
+StandardOutput=journal
+StandardError=journal
+UtmpIdentifier=tty7
+UtmpMode=user
+ExecStartPre=+/usr/bin/chvt 7
+ExecStart=/run/qkx-desktop/start
+ExecStopPost=+/run/qkx-desktop/stop
+ExecStopPost=+/usr/bin/chvt 1
+X
+ln -sf ../qkx-desktop.service $U/multi-user.target.wants/qkx-desktop.service
+cat > $U/qkx-sunshine.service <<'X'
+[Unit]
+Description=Sunshine Mode: regular Plasma for the laptop
+ConditionFileNotEmpty=/run/qkx/v/order
+ConditionPathExists=/home/phone/sunshine/app/usr/bin/sunshine
+Conflicts=qkx-desktop.service
+After=qkx-desktop.service qkx-gpu.service systemd-logind.service systemd-user-sessions.service
+OnFailure=qkx-desktop.service
+OnSuccess=qkx-desktop.service
+[Service]
+User=phone
+PAMName=login
+TTYPath=/dev/tty8
+StandardInput=tty
+StandardOutput=tty
+StandardError=journal
+UtmpIdentifier=tty8
+UtmpMode=user
+ExecStartPre=+/bin/sh -c '[ -d /sys/module/vkms ] || insmod /run/qkx/v/vkms.ko; udevadm settle -t 5; chvt 8'
+ExecStart=/run/qkx-desktop/sunshine-start
+ExecStopPost=-/usr/bin/pkill -x sunshine-run
+ExecStopPost=-/usr/bin/pkill -x sunshine
+ExecStopPost=+/run/qkx-desktop/stop
+X
+# nothing could wake this phone up again
+for t in sleep suspend hibernate hybrid-sleep; do ln -sf /dev/null $U/$t.target; done
+# sudo, systemctl and journalctl in /usr/local/bin are stand-ins for Android: here those names lead to the real ones
+mkdir -p /run/qkx-desktop; printf '#!/bin/bash\nexec /usr/bin/${0##*/} "$@"\n' > /run/qkx-desktop/real; chmod 755 /run/qkx-desktop/real
+cat > $U/qkx-names.service <<'X'
+[Unit]
+Description=The real sudo and systemctl
+ConditionPathExists=/usr/local/lib/svc
+DefaultDependencies=no
+After=local-fs.target
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=-/usr/bin/mount --bind /usr/bin/sudo /usr/local/bin/sudo
+ExecStart=-/usr/bin/mount --bind /run/qkx-desktop/real /usr/local/lib/svc
+X
+ln -sf ../qkx-names.service $U/multi-user.target.wants/qkx-names.service
+# called wlan0 as under Android: Arch's own /etc/NetworkManager/conf.d/phone.conf hands NetworkManager that one only; networkd keeps off it
+mkdir -p /run/systemd/network
+M=$(cat /usr/local/lib/qkx/wifi-mac 2>/dev/null)  # made up once by the setup, so no two phones share one
+printf '[Match]\nType=wlan\n[Link]\nName=wlan0\nNamePolicy=\nMACAddress=%s\n' "${M:-02:53:32:33:00:03}" > /run/systemd/network/00-qkx-wifi.link
+printf '[Match]\nName=wlan0\n[Link]\nUnmanaged=yes\n' > /run/systemd/network/00-qkx-wifi.network
+# the power button must not switch Arch off by accident; holding it still restarts the phone
+mkdir -p /run/systemd/logind.conf.d; printf '[Login]\nHandlePowerKey=ignore\n' > /run/systemd/logind.conf.d/10-qkx.conf
+ln -sf ../qkx-speed.service $U/multi-user.target.wants/qkx-speed.service
+ln -sf ../qkx-shell@.service $U/sysinit.target.wants/qkx-shell@ttyGS0.service
+ln -sf ../qkx-shell@.service $U/multi-user.target.wants/qkx-shell@tty1.service
+ln -sf ../qkx-ok.service $U/multi-user.target.wants/qkx-ok.service
+# tty1 has its own shell; nothing here for networkd to wait for (the usb network is already up)
+ln -sf /dev/null $U/getty@tty1.service; ln -sf /dev/null $U/systemd-networkd-wait-online.service
+printf '#!/bin/bash\n[ $# = 0 ] && exec bash -l; exec bash -lc "$*"\n' > /run/qkx/bin/arch; chmod 755 /run/qkx/bin/arch

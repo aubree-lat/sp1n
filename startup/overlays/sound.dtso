@@ -1,0 +1,25 @@
+/dts-v1/;
+/plugin/;
+/* The sound path: program buffers, the first TDM port, its clock, and the card. After adsp-glink.dtso and amps.dtso. */
+&q6apm {
+	dais { compatible = "qcom,q6apm-dais"; iommus = <&qkx_nosmmu 0x1001 0x80>; };	/* the number goes to the audio processor with each address */
+	qkx_bedai: bedais { compatible = "qcom,q6apm-lpass-dais"; #sound-dai-cells = <1>; #address-cells = <1>; #size-cells = <0>;
+		dai@24 { reg = <24>; clocks = <&qkx_prmcc 35 1>; clock-names = "bclk"; }; };	/* PRIMARY_TDM_RX_0, PRI_TDM_IBIT, plain */
+};
+&q6prm { qkx_prmcc: clock-controller { compatible = "qcom,q6prm-lpass-clocks"; #clock-cells = <2>; }; };
+&tlmm {
+	qkx_tdm0: qkx-tdm0-state {
+		clk-pins { pins = "gpio126"; function = "i2s0_sck"; drive-strength = <8>; bias-disable; };
+		ws-pins { pins = "gpio129"; function = "i2s0_ws"; drive-strength = <8>; bias-disable; };
+		in-pins { pins = "gpio127"; function = "i2s0_data0"; drive-strength = <8>; bias-disable; };
+		out-pins { pins = "gpio128"; function = "i2s0_data1"; drive-strength = <8>; bias-disable; };
+	};
+};
+&{/} {
+	qkx_nosmmu: qkx-nosmmu { #iommu-cells = <2>; status = "disabled"; };	/* a name only: Android's SMMU is handled by qkx_asmmu */
+	qkx-sound { compatible = "qkx,s23-sound"; pinctrl-names = "default"; pinctrl-0 = <&qkx_tdm0>;
+		cpu { sound-dai = <&qkx_bedai 24>; };
+		codec { sound-dai = <&amp_rcv>, <&amp_bot>; };
+		platform { sound-dai = <&q6apm>; };
+	};
+};

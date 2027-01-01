@@ -1,0 +1,4 @@
+/dts-v1/;
+/plugin/;
+/* The takeover helper: a child of the power manager's mailbox, which wifi.dtbo describes. First of the two. */
+&apps_rsc { display-power { compatible = "qkx,display-power"; }; };

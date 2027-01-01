@@ -1,0 +1,13 @@
+b bt
+b bt-power
+d display
+d disp-power
+g gpu
+p pen
+s adsp
+s adsp-glink
+s adsp-power
+s amp-bus
+s smem
+s sound
+w wifi

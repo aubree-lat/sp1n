@@ -1,0 +1,11 @@
+/dts-v1/;
+/plugin/;
+/* S Pen: Wacom chip at 56, data on gpio 40, clock on 41, driven by software. Power is gpio 24, 179 high would be its flash mode, 137 tells whether the pen is in its slot. */
+&tlmm { pen_i2c: pen-i2c-state { pins = "gpio40", "gpio41"; function = "gpio"; drive-strength = <2>; bias-pull-up; };
+	pen_in: pen-in-state { pins = "gpio154", "gpio137"; function = "gpio"; drive-strength = <2>; bias-disable; }; };
+&{/} { pen-bus { compatible = "i2c-gpio"; #address-cells = <1>; #size-cells = <0>;
+	pinctrl-names = "default"; pinctrl-0 = <&pen_i2c>;
+	sda-gpios = <&tlmm 40 6>; scl-gpios = <&tlmm 41 6>; i2c-gpio,delay-us = <1>;
+	pen@56 { compatible = "qkx,pen"; reg = <0x56>; interrupt-parent = <&tlmm>; interrupts = <154 8>;
+		pinctrl-names = "default"; pinctrl-0 = <&pen_in>;
+		power-gpios = <&tlmm 24 0>; flash-gpios = <&tlmm 179 0>; slot-gpios = <&tlmm 137 0>; }; }; };

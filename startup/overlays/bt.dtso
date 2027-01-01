@@ -1,0 +1,35 @@
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/clock/qcom,sm8550-gcc.h>
+/* Bluetooth (WCN7850) on serial engine 14. Values: sm8550.dtsi, sm8550-qrd.dts and Android's own tree. No bus or
+ * voltage requests: qkx_bt and Android's leftovers cover them. No iommus: the port works without DMA. */
+&tlmm {
+	bt_uart: bt-uart-state {
+		cts-pins { pins = "gpio76"; function = "qup2_se6"; drive-strength = <2>; bias-disable; };
+		rts-pins { pins = "gpio77"; function = "qup2_se6"; drive-strength = <2>; bias-pull-down; };
+		tx-pins { pins = "gpio78"; function = "qup2_se6"; drive-strength = <2>; bias-pull-up; };
+		rx-pins { pins = "gpio79"; function = "qup2_se6"; drive-strength = <2>; bias-disable; };
+	};
+	bt_ctl: bt-ctl-state {
+		en-pins { pins = "gpio81"; function = "gpio"; drive-strength = <16>; bias-pull-down; };
+		sw-pins { pins = "gpio82"; function = "gpio"; bias-pull-down; };
+	};
+};
+&{/} {
+	geniqup@8c0000 {
+		compatible = "qcom,geni-se-qup"; reg = <0x0 0x008c0000 0x0 0x2000>;
+		clocks = <&gcc GCC_QUPV3_WRAP_2_M_AHB_CLK>, <&gcc GCC_QUPV3_WRAP_2_S_AHB_CLK>; clock-names = "m-ahb", "s-ahb";
+		dma-coherent; #address-cells = <2>; #size-cells = <2>; ranges;
+		serial@898000 {
+			compatible = "qkx,geni-uart-fifo"; reg = <0x0 0x00898000 0x0 0x4000>;
+			clocks = <&gcc GCC_QUPV3_WRAP2_S6_CLK>, <&gcc GCC_QUPV3_WRAP2_CORE_2X_CLK>; clock-names = "se", "core";
+			interrupt-parent = <&intc>; interrupts = <0 461 4 0>;
+			pinctrl-names = "default"; pinctrl-0 = <&bt_uart>;
+			bluetooth {
+				compatible = "qcom,wcn7850-bt"; max-speed = <3200000>;
+				enable-gpios = <&tlmm 81 0>; swctrl-gpios = <&tlmm 82 0>;
+				pinctrl-names = "default"; pinctrl-0 = <&bt_ctl>;
+			};
+		};
+	};
+};

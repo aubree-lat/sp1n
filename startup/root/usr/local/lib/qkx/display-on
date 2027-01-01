@@ -1,0 +1,23 @@
+#!/bin/bash
+# The real display driver takes the running screen over from Android's leftovers. Until step 4 nothing changes, so a failure before it leaves the plain framebuffer.
+cd /run/qkx/d || exit 1
+[ -s order ] || exit 0  # this kernel has no display driver
+say() { echo "display: $1" > /dev/kmsg; }
+A=/sys/module/qkx_overlay/parameters/apply; S=/sys/module/qkx_disp/parameters/step; B=/sys/bus/platform/drivers
+ls -d /sys/class/drm/card*-DSI-1 > /dev/null 2>&1 && exit 0
+[ -d /sys/module/msm ] && [ -d /sys/module/qkx_overlay ] || { say "the GPU did not start, leaving the screen as it is"; exit 1; }
+[ -d /sys/module/qkx_disp ] || insmod qkx_disp.ko || exit 1
+[ -d /sys/firmware/devicetree/base/rsc@17a00000/display-power ] || echo $PWD/disp-power.dtbo > $A || exit 1
+for ((i = 0; i < 50; i++)); do [ -e $B/qkx-disp/17a00000.rsc:display-power ] && break; sleep 0.1; done
+# power and bus speed; the power switch; Android's power controller off; its repeated picture off
+for s in 2 6 4 5; do echo $s > $S || { say "step $s failed"; exit 1; }; done
+for m in $(< order); do [ $m = qkx_disp ] || [ -d /sys/module/${m//-/_} ] || insmod $m.ko || { say "$m failed"; exit 1; }; done
+echo $PWD/display.dtbo > $A || exit 1
+for ((i = 0; i < 100; i++)); do
+  ls -d /sys/class/drm/card*-DSI-1 > /dev/null 2>&1 && { say "ready"; exit 0; }
+  # drivers that gave up waiting for each other are asked again
+  ((i == 20)) && ! [ -e $B/disp_cc-sm8550/af00000.clock-controller ] && echo af00000.clock-controller > $B/disp_cc-sm8550/bind
+  ((i == 30)) && ! [ -e $B/msm-mdss/ae00000.display-subsystem ] && echo ae00000.display-subsystem > $B/msm-mdss/bind
+  sleep 0.1
+done
+say "no screen"; exit 1

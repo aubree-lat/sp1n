@@ -1,0 +1,8 @@
+#!/bin/bash
+# battery, buttons and touch; each on its own, so one that fails does not stop the others
+say() { echo "$1" > /proc/qkx_log; sleep 0.3; }
+[ -e /dev/gpiochip0 ] || say '!pins-on'   # only once: it switches pin interrupts off
+say '!battery-on'; insmod /run/qkx/qkx_battery.ko; r1=$?
+say '!pmic-on'
+say '!touch-on'; insmod /run/qkx/qkx_touch.ko; r2=$?
+exit $((r1 | r2))

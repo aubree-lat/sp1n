@@ -1,0 +1,58 @@
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/clock/qcom,sm8550-gcc.h>
+#include <dt-bindings/clock/qcom,sm8550-gpucc.h>
+#include <dt-bindings/power/qcom,rpmhpd.h>
+/* Graphics (Adreno 740). Needs wifi.dtbo first, for its clocks. Loaded live by qkx_overlay. */
+&{/} {
+	qkx-scm { compatible = "qcom,scm-sm8550", "qcom,scm"; qkx,calls-only; };
+	gpu_xo: gpu-xo { compatible = "fixed-clock"; #clock-cells = <0>; clock-frequency = <19200000>; clock-output-names = "gpu_xo"; };
+	gpucc: clock-controller@3d90000 {
+		compatible = "qcom,sm8550-gpucc"; reg = <0x0 0x03d90000 0x0 0xa000>;
+		clocks = <&gpu_xo>, <&gcc GCC_GPU_GPLL0_CLK_SRC>, <&gcc GCC_GPU_GPLL0_DIV_CLK_SRC>;
+		#clock-cells = <1>; #reset-cells = <1>; #power-domain-cells = <1>;
+	};
+	adreno_smmu: iommu@3da0000 {
+		compatible = "qcom,sm8550-smmu-500", "qcom,adreno-smmu", "qcom,smmu-500", "arm,mmu-500";
+		reg = <0x0 0x03da0000 0x0 0x40000>; #iommu-cells = <2>; #global-interrupts = <1>; interrupt-parent = <&intc>;
+		interrupts = <0 673 4 0>, <0 677 4 0>, <0 678 4 0>, <0 679 4 0>, <0 680 4 0>, <0 681 4 0>, <0 682 4 0>, <0 683 4 0>, <0 684 4 0>,
+			     <0 685 4 0>, <0 686 4 0>, <0 687 4 0>, <0 422 4 0>, <0 476 4 0>, <0 574 4 0>, <0 575 4 0>, <0 576 4 0>, <0 577 4 0>,
+			     <0 659 4 0>, <0 661 4 0>, <0 664 4 0>, <0 665 4 0>, <0 666 4 0>, <0 668 4 0>, <0 669 4 0>, <0 699 4 0>;
+		clocks = <&gpucc GPU_CC_HLOS1_VOTE_GPU_SMMU_CLK>, <&gcc GCC_GPU_MEMNOC_GFX_CLK>, <&gcc GCC_GPU_SNOC_DVM_GFX_CLK>, <&gpucc GPU_CC_AHB_CLK>;
+		clock-names = "hlos", "bus", "iface", "ahb"; power-domains = <&gpucc GPU_CC_CX_GDSC>; dma-coherent;
+	};
+	gmu: gmu@3d6a000 {
+		compatible = "qcom,adreno-gmu-740.1", "qcom,adreno-gmu";
+		reg = <0x0 0x03d6a000 0x0 0x35000>, <0x0 0x03d50000 0x0 0x10000>, <0x0 0x0b280000 0x0 0x10000>; reg-names = "gmu", "rscc", "gmu_pdc";
+		interrupt-parent = <&intc>; interrupts = <0 304 4 0>, <0 305 4 0>; interrupt-names = "hfi", "gmu";
+		clocks = <&gpucc GPU_CC_AHB_CLK>, <&gpucc GPU_CC_CX_GMU_CLK>, <&gpucc GPU_CC_CXO_CLK>, <&gcc GCC_DDRSS_GPU_AXI_CLK>,
+			 <&gcc GCC_GPU_MEMNOC_GFX_CLK>, <&gpucc GPU_CC_HUB_CX_INT_CLK>, <&gpucc GPU_CC_DEMET_CLK>;
+		clock-names = "ahb", "gmu", "cxo", "axi", "memnoc", "hub", "demet";
+		power-domains = <&gpucc GPU_CC_CX_GDSC>, <&gpucc GPU_CC_GX_GDSC>; power-domain-names = "cx", "gx";
+		iommus = <&adreno_smmu 5 0x0>; operating-points-v2 = <&gmu_opp_table>;
+		gmu_opp_table: opp-table {
+			compatible = "operating-points-v2";
+			opp-500000000 { opp-hz = /bits/ 64 <500000000>; opp-level = <RPMH_REGULATOR_LEVEL_SVS>; };
+			opp-200000000 { opp-hz = /bits/ 64 <200000000>; opp-level = <RPMH_REGULATOR_LEVEL_LOW_SVS>; };
+		};
+	};
+	gpu: gpu@3d00000 {
+		compatible = "qcom,adreno-43050a01", "qcom,adreno";
+		reg = <0x0 0x03d00000 0x0 0x40000>, <0x0 0x03d9e000 0x0 0x1000>, <0x0 0x03d61000 0x0 0x800>; reg-names = "kgsl_3d0_reg_memory", "cx_mem", "cx_dbgc";
+		interrupt-parent = <&intc>; interrupts = <0 300 4 0>; iommus = <&adreno_smmu 0 0x0>, <&adreno_smmu 1 0x0>;
+		operating-points-v2 = <&gpu_opp_table>; qcom,gmu = <&gmu>; #cooling-cells = <2>;
+		zap-shader { memory-region = <&gpu_micro_code_mem>; firmware-name = "qcom/s23/a740_zap.mdt"; };
+		/* mainline's speeds; the bus speeds under our own name, see qkx_opp_bw() */
+		gpu_opp_table: opp-table {
+			compatible = "operating-points-v2";
+			opp-680000000 { opp-hz = /bits/ 64 <680000000>; opp-level = <RPMH_REGULATOR_LEVEL_SVS_L1>; qkx,peak-kBps = <16500000>; };
+			opp-615000000 { opp-hz = /bits/ 64 <615000000>; opp-level = <RPMH_REGULATOR_LEVEL_SVS_L0>; qkx,peak-kBps = <12449218>; };
+			opp-550000000 { opp-hz = /bits/ 64 <550000000>; opp-level = <RPMH_REGULATOR_LEVEL_SVS>; qkx,peak-kBps = <10687500>; };
+			opp-475000000 { opp-hz = /bits/ 64 <475000000>; opp-level = <RPMH_REGULATOR_LEVEL_LOW_SVS_L1>; qkx,peak-kBps = <6074218>; };
+			opp-401000000 { opp-hz = /bits/ 64 <401000000>; opp-level = <RPMH_REGULATOR_LEVEL_LOW_SVS>; qkx,peak-kBps = <6074218>; };
+			opp-348000000 { opp-hz = /bits/ 64 <348000000>; opp-level = <RPMH_REGULATOR_LEVEL_LOW_SVS_D0>; qkx,peak-kBps = <6074218>; };
+			opp-295000000 { opp-hz = /bits/ 64 <295000000>; opp-level = <RPMH_REGULATOR_LEVEL_LOW_SVS_D1>; qkx,peak-kBps = <6074218>; };
+			opp-220000000 { opp-hz = /bits/ 64 <220000000>; opp-level = <RPMH_REGULATOR_LEVEL_LOW_SVS_D2>; qkx,peak-kBps = <2136718>; };
+		};
+	};
+};

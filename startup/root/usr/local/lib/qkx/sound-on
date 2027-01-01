@@ -1,0 +1,27 @@
+#!/bin/bash
+# Speakers: restart the audio processor with its own firmware (/opt/qkx/adsp on Arch's disk), the amplifiers with their protection, the card.
+# All descriptions have to be there before qcom_ipcc loads: it counts its users only once.
+cd /run/qkx/s || exit 1
+[ -s order ] || exit 0  # this kernel has no sound
+say() { echo "sound: $1" > /dev/kmsg; }
+A=/sys/module/qkx_overlay/parameters/apply; DT=/sys/firmware/devicetree/base
+[ -e /dev/snd/controlC0 ] && exit 0
+[ -s /opt/qkx/adsp/adsp.mdt ] || { say "no firmware in /opt/qkx/adsp"; exit 1; }
+[ -d /sys/module/qkx_overlay ] && [ -d /sys/module/qmi_helpers ] || { say "Wi-Fi did not start, its parts are missing"; exit 1; }
+mkdir -p /run/qkx/fw; cp -r fw/* /run/qkx/fw/; ln -sfn /opt/qkx/adsp /run/qkx/fw/qkx-adsp
+if ! [ -d $DT/qkx-sound ]; then
+  [ -d /sys/module/qcom_ipcc ] && { say "qcom_ipcc came too early"; exit 1; }
+  for f in smem adsp-power adsp adsp-glink amp-bus amps sound; do echo $PWD/$f.dtbo > $A || { say "$f failed"; exit 1; }; done
+fi
+for m in $(< order); do case $m in qkx_asmmu|qkx_card) continue;; esac
+  [ -d /sys/module/${m//-/_} ] || insmod $m.ko || { say "$m failed"; exit 1; }; done
+for ((i = 0; i < 100; i++)); do R=$(grep -l -x '6800000.remoteproc\|adsp' /sys/class/remoteproc/*/name 2>/dev/null | head -1); [ -n "$R" ] && break; sleep 0.1; done
+[ -n "$R" ] || { say "no audio processor"; exit 1; }
+R=${R%/name}; [ "$(< $R/state)" = running ] || echo start > $R/state || { say "the audio processor did not start"; exit 1; }
+P=/sys/bus/platform/drivers; for ((i = 0; i < 150; i++)); do ls -d $P/q6apm-dai/*dais $P/q6apm-lpass-dais/*bedais $P/q6prm-lpass-clock/*clock-controller > /dev/null 2>&1 && break; sleep 0.1; done
+((i < 150)) || { say "no answer from the audio processor"; exit 1; }
+# last: its sound buffers past Android's memory protection, then the card
+[ -d /sys/module/qkx_asmmu ] || insmod qkx_asmmu.ko go=1 || { say "memory protection failed"; exit 1; }
+[ -d /sys/module/qkx_card ] || insmod qkx_card.ko || exit 1
+for ((i = 0; i < 100; i++)); do [ -e /dev/snd/controlC0 ] && { say "ready"; exit 0; }; sleep 0.1; done
+say "no card"; exit 1

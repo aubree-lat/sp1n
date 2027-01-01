@@ -1,0 +1,16 @@
+#!/bin/bash
+# Wi-Fi: power for the chip, the PCIe link to it, its driver, then NetworkManager. Each step needs the one before.
+cd /run/qkx/w || exit 1
+say() { echo "wifi: $1" > /dev/kmsg; }
+load() { for m; do [ -d /sys/module/${m//-/_} ] || insmod $m.ko || { say "$m failed"; exit 1; }; done; }
+wait_for() { for ((i = 0; i < 100; i++)); do [ -e "$1" ] && return; sleep 0.1; done; say "no $1"; exit 1; }
+load qkx_overlay
+[ -e /sys/firmware/devicetree/base/pcie@1c00000 ] || echo /run/qkx/w/wifi.dtbo > /sys/module/qkx_overlay/parameters/apply || exit 1
+load qkx_wifi; wait_for /sys/bus/platform/drivers/qkx-wifi/17a00000.rsc:wifi-power
+load qkx_gcc; wait_for /sys/bus/platform/drivers/qkx-gcc/100000.clock-controller
+echo '!pcie-smmu' > /proc/qkx_log
+load phy-qcom-qmp-pcie; wait_for /sys/bus/pci/devices/0000:01:00.0
+echo -n /run/qkx/fw > /sys/module/firmware_class/parameters/path  # the calibration of this phone's own radio
+load sha256 libarc4 rfkill cfg80211 mac80211 qmi_helpers mhi qrtr qrtr-mhi ath12k ath12k_wifi7; wait_for /sys/class/net/wlan0; sleep 1; wait_for /sys/class/net/wlan0
+say "the chip is up"
+exec /usr/bin/systemctl start --no-block NetworkManager

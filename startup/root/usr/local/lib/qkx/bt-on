@@ -1,0 +1,17 @@
+#!/bin/bash
+# Bluetooth: a clock for the serial block, the port to the chip, its driver, an address. Needs what wifi-on started (power, clocks).
+cd /run/qkx/b || exit 1
+[ -s order ] || exit 0  # this kernel has no Bluetooth
+say() { echo "bluetooth: $1" > /dev/kmsg; }
+[ -d /sys/module/qkx_gcc ] || { say "Wi-Fi did not start, its power is missing"; exit 1; }
+A=/sys/module/qkx_overlay/parameters/apply
+for m in $(< order); do [ $m = hci_uart ] && continue; [ -d /sys/module/${m//-/_} ] || insmod $m.ko || { say "$m failed"; exit 1; }; done
+[ -d /sys/firmware/devicetree/base/rsc@17a00000/bt-power ] || echo $PWD/bt-power.dtbo > $A || exit 1
+for ((i = 0; i < 50; i++)); do [ -e /sys/bus/platform/drivers/qkx-bt/17a00000.rsc:bt-power ] && break; sleep 0.1; done
+[ -e /sys/bus/platform/drivers/qkx-bt/17a00000.rsc:bt-power ] || { say "no clock"; exit 1; }
+[ -d /sys/firmware/devicetree/base/geniqup@8c0000 ] || echo $PWD/bt.dtbo > $A || exit 1
+[ -d /sys/module/hci_uart ] || insmod hci_uart.ko || exit 1
+for ((i = 0; i < 100; i++)); do [ -e /sys/class/bluetooth/hci0 ] && break; sleep 0.1; done
+[ -e /sys/class/bluetooth/hci0 ] || { say "no chip"; exit 1; }
+/usr/bin/python3 -I address.py; say "address: $?"
+exec /usr/bin/systemctl start --no-block bluetooth

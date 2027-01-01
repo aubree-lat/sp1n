@@ -1,0 +1,8 @@
+/dts-v1/;
+/plugin/;
+/* The memory shared with the audio processor, modem and the rest, and the hardware locks that guard it. Values: sm8550.dtsi, same in Android's tree. */
+&{/} {
+	qkx_smem_mem: smem-region@81d00000 { reg = <0x0 0x81d00000 0x0 0x200000>; no-map; };
+	tcsr_mutex: hwlock@1f40000 { compatible = "qcom,tcsr-mutex"; reg = <0x0 0x01f40000 0x0 0x20000>; #hwlock-cells = <1>; };
+	qkx_smem: smem { compatible = "qcom,smem"; memory-region = <&qkx_smem_mem>; hwlocks = <&tcsr_mutex 3>; };
+};

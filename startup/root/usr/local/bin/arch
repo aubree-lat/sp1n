@@ -1,0 +1,4 @@
+#!/bin/sh
+# A shell (or a command) in the real Arch on the phone's storage.
+[ -e /run/arch-ok ] || { echo "arch is not mounted, see: dmesg | grep -E 'map|arch'"; exit 1; }
+exec busybox chroot /arch /usr/bin/env -i HOME=/root TERM="$TERM" LANG=C.UTF-8 PATH=/usr/local/sbin:/usr/local/bin:/usr/bin /bin/bash -l ${1:+-c "$*"}

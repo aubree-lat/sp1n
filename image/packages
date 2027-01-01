@@ -1,0 +1,9 @@
+# desktop
+plasma-mobile plasma-nano plasma-settings plasma-keyboard qmlkonsole kscreen libkscreen kde-cli-tools powerdevil upower
+plasma-nm plasma-pa bluedevil xorg-xwayland dolphin okular gwenview kate ark firefox
+noto-fonts noto-fonts-emoji ttf-dejavu
+# graphics, network, sound
+mesa vulkan-freedreno linux-firmware-atheros networkmanager bluez
+pipewire pipewire-pulse pipewire-alsa wireplumber alsa-ucm-conf
+# system
+sudo openssh python fastfetch htop nano

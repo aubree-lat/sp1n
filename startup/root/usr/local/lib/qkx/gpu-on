@@ -1,0 +1,15 @@
+#!/bin/bash
+# Graphics: describe the GPU to the kernel, then its clocks, its memory manager and its driver. Each step needs the one before.
+cd /run/qkx/g || exit 1
+say() { echo "gpu: $1" > /dev/kmsg; }
+load() { local m=$1; shift; [ -d /sys/module/${m//-/_} ] || insmod $m.ko "$@" || { say "$m failed"; exit 1; }; }
+# the installed Vulkan driver is for Android only; the one for this kernel is laid over it until the next restart
+I=/usr/share/vulkan/icd.d/freedreno_icd.aarch64.json; [ -e /opt/qkx/vulkan/icd.json ] && [ -e $I ] && ! mountpoint -q $I && mount --bind /opt/qkx/vulkan/icd.json $I
+[ -d /sys/module/qkx_overlay ] || insmod /run/qkx/w/qkx_overlay.ko || exit 1
+[ -e /sys/firmware/devicetree/base/gpu@3d00000 ] || echo /run/qkx/g/gpu.dtbo > /sys/module/qkx_overlay/parameters/apply || exit 1
+echo -n /run/qkx/fw > /sys/module/firmware_class/parameters/path
+for m in gpucc-sm8550 arm_smmu drm_exec drm_gpuvm gpu-sched mdt_loader; do load $m; done
+# pausing one job for another hangs this GPU
+load msm separate_gpu_kms=1 enable_preemption=0
+for ((i = 0; i < 100; i++)); do for d in /dev/dri/renderD*; do [ -c "$d" ] && { say "ready"; exit 0; }; done; sleep 0.1; done
+say "no render device"; exit 1

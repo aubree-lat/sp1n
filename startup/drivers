@@ -1,0 +1,18 @@
+#!/bin/bash
+# drivers BUILD LIB: puts the kernel's own drivers into the startup image, each after what it needs, and writes their order
+set -e; K=$1; L=$2; T=$(mktemp); trap 'rm -f $T' EXIT; find "$K/kernel/" "$K"/mod-*/ -name '*.ko' ! -path '*/.tmp*' > "$T"
+path() { grep "/$1\.ko$" "$T" || grep "/${1//_/-}\.ko$" "$T" || grep "/${1//-/_}\.ko$" "$T"; }
+put() { P=$(path "$1"); [ "$(wc -l <<< "$P")" = 1 ] || { echo "$1: '$P'"; exit 1; }; llvm-strip --strip-debug -o "$2/$(basename "$P")" "$P"; }
+deps() { local d; for d in $(modinfo -F depends "$(path "$1")" | tr , ' '); do deps "$d"; done; [[ " $O " == *" $1 "* ]] || O="$O $1"; }
+have() { [ -n "$(find "$L/$1" -name "${2//[_-]/?}.ko" 2>/dev/null)" ]; }
+mkdir -p "$L"/{w,g}
+for m in qkx_battery qkx_touch; do put $m "$L"; done
+for m in ath12k ath12k_wifi7 cfg80211 libarc4 mac80211 mhi phy-qcom-qmp-pcie qkx_gcc qkx_overlay qkx_wifi qmi_helpers qrtr qrtr-mhi rfkill sha256; do put $m "$L/w"; done
+for m in arm_smmu drm_exec drm_gpuvm gpucc-sm8550 gpu-sched mdt_loader msm; do put $m "$L/g"; done
+# what the graphics driver needs besides these is loaded first
+O=; deps msm; for m in $O; do have w "$m" || have g "$m" || { put "$m" "$L/g"; sed -i "s/^\(for m in .*\); do load/\1 $(basename "$P" .ko); do load/" "$L/gpu-on"; }; done
+group() { local D=$1; shift; O=; for m; do deps "$m"; done; mkdir -p "$L/$D"
+  for m in $O; do [ "$D" != r ] && have w "$m" && continue; [ "$D" = d ] && have g "$m" && continue; put "$m" "$L/$D"; basename "$P" .ko; done > "$L/$D/order"; }
+group b qkx_bt ecdh_generic bluetooth rfcomm hidp hid-generic uhid uinput hci_uart; group r zram; group d qkx_disp dispcc-sm8550 panel-qkx-s6e3hae
+group s qcom_hwspinlock qcom_smem qkx_adsp qcom_ipcc smp2p qcom_glink_smem qcom_q6v5_pas pdr_interface apr snd-q6dsp-common snd-q6apm q6prm q6prm-clocks q6apm-lpass-dais q6apm-dai snd-soc-cs35l43 qkx_asmmu qkx_card
+group p qkx_pen; group m rosemary; group v vkms

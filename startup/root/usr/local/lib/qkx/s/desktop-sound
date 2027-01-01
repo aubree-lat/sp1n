@@ -1,0 +1,17 @@
+#!/bin/bash
+# Teaches the desktop's sound service about the speakers; everything lands in /run, Arch under Android sees none of it
+D=/run/qkx-sound; F=$(cd "$(dirname "$0")" && pwd); mkdir -p $D/ucm2/conf.d/s23 $D/wireplumber/wireplumber.conf.d
+for f in /usr/share/alsa/ucm2/*; do [ ${f##*/} = conf.d ] || ln -sfn $f $D/ucm2/${f##*/}; done
+for f in /usr/share/alsa/ucm2/conf.d/*; do ln -sfn $f $D/ucm2/conf.d/${f##*/}; done
+cp $F/ucm/*.conf $D/ucm2/conf.d/s23/
+cat > $D/wireplumber/wireplumber.conf.d/50-s23.conf <<'Y'
+monitor.alsa.rules = [
+  { matches = [ { node.name = "~alsa_output.platform-qkx-sound.*" } ]
+    actions = { update-props = { node.description = "speakers", priority.session = 2000, priority.driver = 2000 } } }
+]
+Y
+mkdir -p /run/systemd/user/wireplumber.service.d
+printf '[Service]\nEnvironment=ALSA_CONFIG_UCM2=%s/ucm2 XDG_CONFIG_DIRS=%s:/etc/xdg\n' $D $D > /run/systemd/user/wireplumber.service.d/10-qkx.conf
+chmod -R a+rX $D /run/systemd/user
+# the old output that plays through Android has nobody listening here
+O=/etc/pipewire/pipewire.conf.d/phone-speakers.conf; [ -s $O ] && mount --bind /dev/null $O; true

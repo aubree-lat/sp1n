@@ -1,0 +1,27 @@
+#!/bin/bash
+# Plasma Mobile on the phone's screen, drawn by the GPU; runs as the user "phone" inside its own login session
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE LANG=${LANG:-C.UTF-8}
+C=$(ls -d /sys/class/drm/card*-DSI-1 2>/dev/null | head -1); C=${C##*/}  # with the real display driver; without it the plain framebuffer is card0
+export KWIN_DRM_DEVICES=/dev/dri/$([ -n "$C" ] && echo ${C%%-*} || echo card0)  # the screen; the GPU itself has none
+export LD_PRELOAD=/run/qkx-desktop/use-gpu.so  # programs draw with the GPU, not with the screen's device
+export LIBGL_KOPPER_DISABLE=1  # else programs mix Zink's way to the screen with the Adreno driver, and crash
+rm -f $XDG_RUNTIME_DIR/wayland-?*
+cd; K() { kwriteconfig6 --file "$1" "${@:2}"; }
+K startkderc --group General --key systemdBoot false
+# the account has no password, so a lock screen could never be opened
+for k in Autolock LockOnResume LockOnStart; do K kscreenlockrc --group Daemon --key $k false; done
+for p in AC Battery LowBattery; do
+  for k in TurnOffDisplayWhenIdle DimDisplayWhenIdle LockBeforeTurnOffDisplay; do K powerdevilrc --group $p --group Display --key $k false; done
+  K powerdevilrc --group $p --group SuspendAndShutdown --key AutoSuspendAction 0
+done
+# KWin starts the keyboard without our LD_PRELOAD (it has a capability, so it is not allowed one): name it in the start line instead
+mkdir -p ~/.local/share  # kept in the home folder, because the Plasma under Android reads the same settings; there the missing helper is just skipped
+D=/usr/share/applications/org.kde.plasma.keyboard.desktop
+sed "s#^Exec=#Exec=env LD_PRELOAD=$LD_PRELOAD #" $D > ~/.local/share/qkx-keyboard.desktop
+K kwinrc --group Wayland --key InputMethod ~/.local/share/qkx-keyboard.desktop
+cat > $XDG_RUNTIME_DIR/qkx-session <<'S'
+(for i in {1..60}; do W=$(cd $XDG_RUNTIME_DIR; ls -d wayland-? 2>/dev/null | head -1)
+  [ -n "$W" ] && WAYLAND_DISPLAY=$W QT_QPA_PLATFORM=wayland kscreen-doctor output.1.scale.2.25 && break; sleep 0.5; done) &
+exec startplasmamobile
+S
+exec dbus-run-session bash $XDG_RUNTIME_DIR/qkx-session

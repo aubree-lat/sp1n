@@ -1,0 +1,4 @@
+/dts-v1/;
+/plugin/;
+/* The wires to the two speaker amplifiers (gpio 8 data, 9 clock), driven by software like the battery's. Amplifiers are added later. */
+&{/} { amp-bus { compatible = "i2c-gpio"; sda-gpios = <&tlmm 8 6>; scl-gpios = <&tlmm 9 6>; i2c-gpio,delay-us = <2>; #address-cells = <1>; #size-cells = <0>; }; };

@@ -1,0 +1,4 @@
+/dts-v1/;
+/plugin/;
+/* First of two: keeps the clock of the serial block that leads to the Bluetooth chip. apps_rsc comes from wifi.dtbo. */
+&apps_rsc { bt-power { compatible = "qkx,bt-power"; }; };

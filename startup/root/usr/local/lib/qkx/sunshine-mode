@@ -1,0 +1,8 @@
+#!/bin/bash
+# sunshine-mode on|off|status: regular Plasma on a pretend monitor, streamed to the laptop, instead of the phone's own desktop
+case $1 in
+on) sudo -n /usr/bin/systemctl start --no-block qkx-sunshine;;
+off) sudo -n /usr/bin/systemctl start --no-block qkx-desktop;;
+status) for u in qkx-desktop qkx-sunshine; do echo "$u $(/usr/bin/systemctl is-active $u)"; done; pgrep -x sunshine > /dev/null && echo "sunshine is running";;
+*) echo "say: sunshine-mode on, off or status"; exit 2;;
+esac

@@ -1,0 +1,11 @@
+#!/bin/bash
+# inside the regular desktop: the size, then Sunshine, again if it stops by itself
+exec 9> $XDG_RUNTIME_DIR/sunshine-run.lock; flock -n 9 || exit 0
+for ((i = 0; i < 20; i++)); do kscreen-doctor output.1.mode.1920x1080@60 output.1.scale.1 && break; sleep 0.5; done
+# Sunshine hangs if it has to make its sound outputs itself
+for o in stereo:2 surround51:6 surround71:8; do pactl list short sinks | grep -q "sink-sunshine-${o%:*}" || pactl load-module module-null-sink sink_name=sink-sunshine-${o%:*} channels=${o#*:} rate=48000; done
+sleep 1; A=$HOME/sunshine/app; cd $A || exit 1
+for ((n = 0; n < 20; n++)); do
+  XDG_CONFIG_HOME=$HOME/.config LD_LIBRARY_PATH=$A/usr/lib $A/usr/bin/sunshine > $XDG_RUNTIME_DIR/sunshine.log 2>&1 9>&- && break
+  [ -S "$XDG_RUNTIME_DIR/$WAYLAND_DISPLAY" ] || break; cp $XDG_RUNTIME_DIR/sunshine.log $XDG_RUNTIME_DIR/sunshine.log.stopped; sleep 2
+done

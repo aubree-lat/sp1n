@@ -1,0 +1,11 @@
+/dts-v1/;
+/plugin/;
+/* The two speaker amplifiers; after amp-bus.dtso. The setup fills in this phone's own factory calibration (Android: /efs/cirrus). */
+&{/amp-bus} {
+	amp_bot: amplifier@40 { compatible = "cirrus,cs35l43"; reg = <0x40>; #sound-dai-cells = <0>; sound-name-prefix = "Right"; reset-gpios = <&tlmm 42 0>;
+		interrupt-parent = <&tlmm>; interrupts = <14 8>; cirrus,dsp-part-name = "cs35l43-bot"; cirrus,bst-ipk-ma = <4000>;
+		qkx,rx-slot = <1>; qkx,cal-r = <@BOT_R@>; qkx,cal-vsc = <@BOT_VSC@>; qkx,cal-isc = <@BOT_ISC@>; };
+	amp_rcv: amplifier@41 { compatible = "cirrus,cs35l43"; reg = <0x41>; #sound-dai-cells = <0>; sound-name-prefix = "Left"; reset-gpios = <&tlmm 55 0>;
+		interrupt-parent = <&tlmm>; interrupts = <14 8>; cirrus,dsp-part-name = "cs35l43-rcv"; cirrus,bst-ipk-ma = <4100>;
+		qkx,rx-slot = <0>; qkx,cal-r = <@RCV_R@>; qkx,cal-vsc = <@RCV_VSC@>; qkx,cal-isc = <@RCV_ISC@>; };
+};

@@ -1,0 +1,24 @@
+#!/bin/bash
+# Regular Plasma on the vkms monitor, drawn by the GPU; runs as the user "phone". Its settings live in ~/.config-desktop, the phone desktop's stay as they are.
+printf '\033[2J\033[H\n\n\n  sunshine mode is on.\n\n  open moonlight on the laptop.\n\n  to leave: "leave sunshine mode"\n  in the desktop\x27s menu.\n\033[?25l'
+export XDG_SESSION_TYPE=wayland XDG_CURRENT_DESKTOP=KDE LANG=${LANG:-C.UTF-8} XDG_CONFIG_HOME=$HOME/.config-desktop
+C=$(ls -d /sys/class/drm/card*-Virtual-1 | head -1); C=${C##*/}; [ -n "$C" ] || { echo "no pretend monitor"; exit 1; }
+export KWIN_DRM_DEVICES=/dev/dri/${C%%-*} LD_PRELOAD=/run/qkx-desktop/use-gpu.so LIBGL_KOPPER_DISABLE=1
+export KWIN_ALLOW_DMABUF_V6=0  # else KWin takes Vulkan windows for another graphics card's and cannot show them
+export TU_DEBUG=noubwc  # else Vulkan windows get small black blocks: the two drivers disagree about compression here
+pkill -x sunshine-run; pkill -x sunshine; sleep 0.5; pkill -9 -x sunshine; rm -f $XDG_RUNTIME_DIR/sunshine.log
+rm -f $XDG_RUNTIME_DIR/wayland-?*; mkdir -p $XDG_CONFIG_HOME/autostart; cd; K() { kwriteconfig6 --file "$XDG_CONFIG_HOME/$1" "${@:2}"; }
+K startkderc --group General --key systemdBoot false
+for k in Autolock LockOnResume LockOnStart; do K kscreenlockrc --group Daemon --key $k false; done
+for p in AC Battery LowBattery; do
+  for k in TurnOffDisplayWhenIdle DimDisplayWhenIdle LockBeforeTurnOffDisplay; do K powerdevilrc --group $p --group Display --key $k false; done
+  K powerdevilrc --group $p --group SuspendAndShutdown --key AutoSuspendAction 0
+done
+K baloofilerc --group "Basic Settings" --key Indexing-Enabled false
+K kwalletrc --group Wallet --key Enabled false
+# the phone's own touchscreen and pen stay out of it
+for e in /sys/class/input/event*/device; do N=$(< $e/name); [ "$N" = "S Pen" ] || [ "$(cat $e/phys 2>/dev/null)" = qkx-touch/input0 ] || grep -qi touch <<< "$N" || continue
+  case $N in *unshine*) continue;; esac
+  K kcminputrc --group Libinput --group $((16#$(< $e/id/vendor))) --group $((16#$(< $e/id/product))) --group "$N" --key Enabled false; done
+printf '[Desktop Entry]\nType=Application\nName=sunshine\nExec=/run/qkx-desktop/sunshine-run\n' > $XDG_CONFIG_HOME/autostart/sunshine-run.desktop
+exec dbus-run-session startplasma-wayland

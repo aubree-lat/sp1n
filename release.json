@@ -1,0 +1,15 @@
+{
+ "url": "https://github.com/aubree-lat/sp1n/releases/download/v0.4/",
+ "files": {
+  "phone-files.tar.zst": {
+   "size": 12120499,
+   "sha256": "fc7d859cc5e3bc39a90998be0f593af9a5ecb63d585f5d7dbfd55e7d76fea0d6"
+  },
+  "arch.img.zst": {
+   "size": 1142854072,
+   "sha256": "75c4120890f04362b5e12d570c4d0e6d7331822708c4634a92be3d6d76e9c135",
+   "raw_size": 5343543296,
+   "raw_sha256": "71d1d4ae5259c21bb3c1a44296327ed2803d6185426fae77d9604ff1675676a0"
+  }
+ }
+}

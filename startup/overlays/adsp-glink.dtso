@@ -1,0 +1,12 @@
+/dts-v1/;
+/plugin/;
+/* The message link to the audio processor and its two sound services. Values: sm8550.dtsi. No protection-domain: asked directly.
+ * No dais and no sound card yet. Apply while qcom_q6v5_pas is not loaded: it looks for the link only when it starts. */
+&{/remoteproc@6800000} {
+	glink-edge { interrupts-extended = <&qkx_ipcc 3 0 1>; mboxes = <&qkx_ipcc 3 0>; label = "lpass"; qcom,remote-pid = <2>;
+		gpr { compatible = "qcom,gpr"; qcom,glink-channels = "adsp_apps"; qcom,domain = <2>; qcom,intents = <512 20>; #address-cells = <1>; #size-cells = <0>;
+			q6apm: service@1 { compatible = "qcom,q6apm"; reg = <1>; #sound-dai-cells = <0>; };
+			q6prm: service@2 { compatible = "qcom,q6prm"; reg = <2>; };
+		};
+	};
+};

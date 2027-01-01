@@ -1,0 +1,20 @@
+/dts-v1/;
+/plugin/;
+/* The audio processor and the doorbells to it. Values: sm8550.dtsi, memory from Android's tree. After smem.dtso. No glink-edge yet: first only see it start. */
+&{/} {
+	qkx_ipcc: mailbox@408000 { compatible = "qcom,sm8550-ipcc", "qcom,ipcc"; reg = <0x0 0x00408000 0x0 0x1000>; interrupt-parent = <&intc>; interrupts = <0 229 4 0>;
+		interrupt-controller; #interrupt-cells = <3>; #mbox-cells = <2>; };
+	adsp_xo: adsp-xo { compatible = "fixed-clock"; #clock-cells = <0>; clock-frequency = <19200000>; };
+	adsp_mem: adsp-region@9ea00000 { reg = <0x0 0x9ea00000 0x0 0x59b4000>; };
+	adsp_dtb_mem: adsp-dtb-region@9e980000 { reg = <0x0 0x9e980000 0x0 0x80000>; };
+	smp2p-adsp { compatible = "qcom,smp2p"; qcom,smem = <443>, <429>; interrupts-extended = <&qkx_ipcc 3 2 1>; mboxes = <&qkx_ipcc 3 2>;
+		qcom,local-pid = <0>; qcom,remote-pid = <2>;
+		smp2p_adsp_out: master-kernel { qcom,entry-name = "master-kernel"; #qcom,smem-state-cells = <1>; };
+		smp2p_adsp_in: slave-kernel { qcom,entry-name = "slave-kernel"; interrupt-controller; #interrupt-cells = <2>; };
+	};
+	remoteproc@6800000 { compatible = "qkx,s23-adsp-pas"; reg = <0x0 0x06800000 0x0 0x10000>;
+		interrupts-extended = <&intc 0 486 1 0>, <&smp2p_adsp_in 0 1>, <&smp2p_adsp_in 1 1>, <&smp2p_adsp_in 2 1>, <&smp2p_adsp_in 3 1>;
+		interrupt-names = "wdog", "fatal", "ready", "handover", "stop-ack";
+		clocks = <&adsp_xo>; clock-names = "xo"; memory-region = <&adsp_mem>, <&adsp_dtb_mem>;
+		qcom,smem-states = <&smp2p_adsp_out 0>; qcom,smem-state-names = "stop"; firmware-name = "qkx-adsp/adsp.mdt", "qkx-adsp/adsp_dtb.mdt"; };
+};

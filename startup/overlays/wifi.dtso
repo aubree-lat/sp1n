@@ -1,0 +1,54 @@
+/dts-v1/;
+/plugin/;
+#include <dt-bindings/clock/qcom,sm8550-gcc.h>
+/* The Wi-Fi chip and the PCIe link to it. Values: sm8550.dtsi and Android's own tree. */
+&{/} {
+	apps_rsc: rsc@17a00000 {
+		label = "apps_rsc"; compatible = "qcom,rpmh-rsc";
+		reg = <0x0 0x17a00000 0x0 0x10000>, <0x0 0x17a10000 0x0 0x10000>, <0x0 0x17a20000 0x0 0x10000>, <0x0 0x17a30000 0x0 0x10000>;
+		reg-names = "drv-0", "drv-1", "drv-2", "drv-3";
+		interrupts = <0 3 4 0>, <0 4 4 0>, <0 5 4 0>;
+		qcom,tcs-offset = <0xd00>; qcom,drv-id = <2>;
+		qcom,tcs-config = <2 3>, <0 2>, <1 2>, <3 0>;
+		wifi-power { compatible = "qkx,wifi-power"; enable-gpios = <&tlmm 80 0>; };
+	};
+	wifi_ref: wifi-ref { compatible = "fixed-clock"; #clock-cells = <0>; clock-frequency = <19200000>; };
+	wifi_sleep: wifi-sleep { compatible = "fixed-clock"; #clock-cells = <0>; clock-frequency = <32764>; };
+	gcc: clock-controller@100000 {
+		compatible = "qkx,gcc"; reg = <0x0 0x00100000 0x0 0x1f4200>;
+		#clock-cells = <1>; #reset-cells = <1>;
+		clocks = <&wifi_ref>, <&wifi_sleep>, <&pcie0_phy>, <&wifi_sleep>, <&wifi_sleep>, <&wifi_sleep>, <&wifi_sleep>, <&wifi_sleep>, <&wifi_sleep>;
+	};
+	pcie0_phy: phy@1c06000 {
+		compatible = "qcom,sm8550-qmp-gen3x2-pcie-phy"; reg = <0x0 0x01c06000 0x0 0x2000>;
+		clocks = <&gcc GCC_PCIE_0_AUX_CLK>, <&gcc GCC_PCIE_0_CFG_AHB_CLK>, <&wifi_ref>, <&gcc GCC_PCIE_0_PHY_RCHNG_CLK>, <&gcc GCC_PCIE_0_PIPE_CLK>;
+		clock-names = "aux", "cfg_ahb", "ref", "rchng", "pipe";
+		resets = <&gcc GCC_PCIE_0_PHY_BCR>; reset-names = "phy";
+		assigned-clocks = <&gcc GCC_PCIE_0_PHY_RCHNG_CLK>; assigned-clock-rates = <100000000>;
+		#clock-cells = <0>; clock-output-names = "pcie0_pipe_clk"; #phy-cells = <0>;
+	};
+	pcie@1c00000 {
+		device_type = "pci"; compatible = "qcom,pcie-sm8550";
+		reg = <0x0 0x01c00000 0x0 0x3000>, <0x0 0x60000000 0x0 0xf1d>, <0x0 0x60000f20 0x0 0xa8>,
+		      <0x0 0x60001000 0x0 0x1000>, <0x0 0x60100000 0x0 0x100000>, <0x0 0x01c03000 0x0 0x1000>;
+		reg-names = "parf", "dbi", "elbi", "atu", "config", "mhi";
+		#address-cells = <3>; #size-cells = <2>;
+		ranges = <0x01000000 0x0 0x00000000 0x0 0x60200000 0x0 0x100000>, <0x02000000 0x0 0x60300000 0x0 0x60300000 0x0 0x3d00000>;
+		bus-range = <0x00 0xff>; dma-coherent; linux,pci-domain = <0>; num-lanes = <2>; max-link-speed = <2>;
+		interrupts = <0 141 4 0>, <0 142 4 0>, <0 143 4 0>, <0 144 4 0>, <0 145 4 0>, <0 146 4 0>, <0 147 4 0>, <0 148 4 0>, <0 140 4 0>;
+		interrupt-names = "msi0", "msi1", "msi2", "msi3", "msi4", "msi5", "msi6", "msi7", "global";
+		#interrupt-cells = <1>; interrupt-map-mask = <0 0 0 0x7>;
+		interrupt-map = <0 0 0 1 &intc 0 0 0 149 4 0>, <0 0 0 2 &intc 0 0 0 150 4 0>, <0 0 0 3 &intc 0 0 0 151 4 0>, <0 0 0 4 &intc 0 0 0 152 4 0>;
+		clocks = <&gcc GCC_PCIE_0_AUX_CLK>, <&gcc GCC_PCIE_0_CFG_AHB_CLK>, <&gcc GCC_PCIE_0_MSTR_AXI_CLK>, <&gcc GCC_PCIE_0_SLV_AXI_CLK>,
+			 <&gcc GCC_PCIE_0_SLV_Q2A_AXI_CLK>, <&gcc GCC_DDRSS_PCIE_SF_QTB_CLK>, <&gcc GCC_AGGRE_NOC_PCIE_AXI_CLK>, <&gcc GCC_CNOC_PCIE_SF_AXI_CLK>;
+		clock-names = "aux", "cfg", "bus_master", "bus_slave", "slave_q2a", "ddrss_sf_tbu", "noc_aggr", "cnoc_sf_axi";
+		/* only the numbers count, for the link's own table; the memory protection is set by "!pcie-smmu" */
+		qkx,sid-map = <0x0 &tlmm 0x1400 0x1>, <0x100 &tlmm 0x1401 0x1>;
+		resets = <&gcc GCC_PCIE_0_BCR>; reset-names = "pci";
+		pcie@0 {
+			device_type = "pci"; reg = <0x0 0x0 0x0 0x0 0x0>; bus-range = <0x01 0xff>;
+			phys = <&pcie0_phy>; reset-gpios = <&tlmm 94 1>;
+			#address-cells = <3>; #size-cells = <2>; ranges;
+		};
+	};
+};

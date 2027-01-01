@@ -1,0 +1,4 @@
+#!/bin/bash
+# ends the whole login on the screen: systemd itself would only stop the desktop's first process
+for sig in TERM KILL; do for s in $(loginctl list-sessions --no-legend | awk '$4 == "seat0" {print $1}'); do loginctl kill-session $s -s $sig; done; sleep 1; done 2>/dev/null
+exit 0

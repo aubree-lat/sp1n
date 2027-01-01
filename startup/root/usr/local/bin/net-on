@@ -1,0 +1,8 @@
+#!/bin/sh
+# Network over the usb cable: the laptop is 10.42.0.1 and passes everything on.
+ip link set lo up
+ip link set usb0 up || exit 1
+ip addr show dev usb0 | grep -q 10.42.0.2/ || ip addr add 10.42.0.2/24 dev usb0 || exit 1
+ip route replace default via 10.42.0.1 metric 1000 || exit 1  # wi-fi goes first when it is there
+[ -s /etc/resolv.conf ] || printf 'nameserver 1.1.1.1\nnameserver 8.8.8.8\n' > /etc/resolv.conf
+ip addr show dev usb0
